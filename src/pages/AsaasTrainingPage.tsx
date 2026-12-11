@@ -879,7 +879,7 @@ function ContentTab({ outline, onChanged }: { outline: any; onChanged: () => voi
             <div className="text-[14px] font-semibold text-nc-dark">Lesson audio</div>
             <div className="text-[12.5px] text-nc-muted">
               {st.withAudio} of {st.lessons} lessons have audio · {minutesLabel(st.totalMinutes)} in total.
-              Select all the MP3 files at once; each is matched to its lesson by name (e.g. <span className="font-mono">{courseKey === ASAAS_KEY ? "m4-01.mp3" : "l01.mp3"}</span>).
+              Select all the MP3 files at once; each is matched to its lesson by name (e.g. <span className="font-mono">{courseKey === ASAAS_KEY ? "m4-01.mp3" : courseKey === "generation-alpha" ? "1.1 - Meet Generation Alpha.mp3" : "l01.mp3"}</span>).
               Uploading a file again replaces that lesson’s audio.
             </div>
           </div>
