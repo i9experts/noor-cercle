@@ -9,12 +9,14 @@ import NcCard from "@/components/shared/NcCard";
 import StatCard from "@/components/shared/StatCard";
 import CertifiedBadge from "@/components/course/CertifiedBadge";
 import FlipChartSheet from "@/components/course/FlipChartSheet";
+import CourseWorkbookCard from "@/components/course/CourseWorkbookCard";
 import { LessonPlayer } from "@/components/course/LessonPlayer";
 import { cn } from "@/lib/utils";
 import { apiError, apiMessage, formatDate, unwrap } from "@/lib/finance";
 import { ASAAS_KEY, BAND_META, clock, hasUrdu, minutesLabel, titleProps } from "@/lib/course";
 import { printTrainingCertificate } from "@/lib/trainingCertificate";
 import { MOMENTS_LESSON, MOMENTS_VIEW, journalService, type JournalData } from "@/lib/journal";
+import { workbookService, type WorkbookData } from "@/lib/workbook";
 import { useAuth } from "@/context/AuthContext";
 
 /** A training's course page: Asaas by default, or any marketplace training (`courseKey`). */
@@ -37,6 +39,13 @@ export default function MurabbiCourse({ courseKey = ASAAS_KEY, onBack, onOpenJou
   // Lesson code → the Noor Journal page that goes with it (Asaas only).
   const [journalPages, setJournalPages] = useState<Record<string, string>>({});
   const withJournal = !!onOpenJournal && courseKey === ASAAS_KEY;
+  // The training's own workbook, if it has one (e.g. Becoming a Primary Teacher).
+  const [workbook, setWorkbook] = useState<WorkbookData | null>(null);
+  const [workbookPage, setWorkbookPage] = useState<string | null>(null);
+  const loadWorkbook = useCallback(() => {
+    workbookService.get(courseKey).then((r) => setWorkbook(unwrap<WorkbookData>(r))).catch(() => setWorkbook(null));
+  }, [courseKey]);
+  useEffect(() => { loadWorkbook(); }, [loadWorkbook]);
 
   useEffect(() => {
     if (!withJournal) return;
@@ -198,9 +207,24 @@ export default function MurabbiCourse({ courseKey = ASAAS_KEY, onBack, onOpenJou
                 nextLesson={nextLesson}
                 threshold={me.course.completionThreshold}
                 autoPlay={autoplay.current}
-                onProgress={load}
+                onProgress={() => { load(); if (workbook) loadWorkbook(); }}
                 onNext={(play) => nextLesson && selectLesson({ ...nextLesson, locked: false }, play)}
               />
+              {(() => {
+                const page = workbook?.pages.find((x) => x.lessonCode === lesson.code);
+                return page && (
+                  <div className="-mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <button className="btn-gold !py-2 text-[12.5px]" onClick={() => (page.open
+                      ? setWorkbookPage(page.key)
+                      : toast({ title: "Its workbook page opens once you’ve heard this lesson." }))}>
+                      <NotebookPen className="h-3.5 w-3.5" /> Write in your workbook
+                    </button>
+                    <span className="text-[11.5px] text-nc-muted">
+                      {page.open ? `Workbook page ${page.number}: ${page.titleEn}.` : "Its workbook page opens once you’ve heard this lesson."}
+                    </span>
+                  </div>
+                );
+              })()}
               {onOpenJournal && journalPages[lesson.code] && (
                 <div className="-mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <button className="btn-gold !py-2 text-[12.5px]" onClick={() => onOpenJournal(journalPages[lesson.code])}>
@@ -238,6 +262,8 @@ export default function MurabbiCourse({ courseKey = ASAAS_KEY, onBack, onOpenJou
           <FlipChartsCard charts={charts} onOpen={(c) => (c.locked
             ? toast({ title: "This flip chart opens with its lesson.", description: `Listen up to ${c.lessons[0]?.code ?? "its lesson"} first.` })
             : setChartOpen(c.key))} />
+
+          {workbook && <CourseWorkbookCard data={workbook} openKey={workbookPage} onOpenKey={setWorkbookPage} onSaved={loadWorkbook} />}
 
           {hasAssessment && <AssessmentCard me={me} onStart={() => setQuizOpen(true)} />}
           {hasReflection && <ReflectionCard me={me} onSaved={load} />}
