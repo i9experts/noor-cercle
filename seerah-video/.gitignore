@@ -1,0 +1,7 @@
+*.built.html
+ep*.html
+out/
+*/stills/
+*/audio/take-2.mp3
+*/audio/narration_timed.wav
+*/audio/reel.wav

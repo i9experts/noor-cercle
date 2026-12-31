@@ -1,0 +1,39 @@
+
+/* ================= master render ================= */
+const IS_REEL=location.hash==='#reel';
+if(IS_REEL)document.documentElement.classList.add('reel');
+document.getElementById('badgeEp').textContent='Episode '+EP.n;
+document.getElementById('reelEp').innerHTML=`Episode ${EP.n} · ${EP.title}`;
+document.getElementById('reelStars').innerHTML=Array.from({length:60},(_,i)=>`<g transform="translate(${(i%6)*200+40} ${Math.floor(i/6)*200+40})">${star8(46,'#C9A24A',.10)}</g>`).join('');
+const motes=document.getElementById('motes');
+motes.innerHTML=Array.from({length:28},(_,i)=>`<circle class="mt" r="${(2+R(i+500)*3.5).toFixed(1)}" fill="#ffe9a8"/>`).join('');
+const sub=document.getElementById('sub'),badge=document.getElementById('badge'),flash=document.getElementById('flash');
+// English words first (gold, LTR), then the ﷺ ligature
+const fmt=s=>s.replace(/[A-Za-z][A-Za-z'’\-]*(?: [A-Za-z][A-Za-z'’\-]*)*/g,m=>`<span class="en">${m}</span>`).replace(/ﷺ/g,'<span class="saw">ﷺ</span>');
+let lastSub=-2;
+window.render=function(t,o={}){
+  const min=o.min??-1e9,max=o.max??1e9,RV=.7;
+  const vis=S.filter(s=>s.start>=min-1e-6&&s.start<=max+1e-6);
+  S.forEach(s=>{if(!vis.includes(s))s.el.style.display='none'});
+  vis.forEach((s,i)=>{
+    const next=vis[i+1];const endT=next?next.start+RV:1e9;
+    const on=(i===0||t>=s.start)&&t<endT;
+    if(!on){s.el.style.display='none';return}
+    s.el.style.display='block';s.el.style.zIndex=i+1;
+    if(i>0){const k=easeIO((t-s.start)/RV);s.el.style.clipPath=k<1?`circle(${(k*80).toFixed(2)}% at 50% 50%)`:'none'}else s.el.style.clipPath='none';
+    const z=1+.03*clamp((t-s.start)/Math.max(1,(Math.min(s.end,TL.total)-s.start)));s.el.style.transform=`scale(${z})`;
+    if(s.update)s.update(t,s.el);
+  });
+  const c=TL.subs.findIndex(c=>t>=c.start-.2&&t<=c.end+.45);
+  if(c!==lastSub){sub.innerHTML=c>=0?fmt(TL.subs[c].ur):'';lastSub=c;}
+  sub.style.opacity=c>=0?Math.min(fin(t,TL.subs[c].start-.2,.2),1-fin(t,TL.subs[c].end+.25,.2)).toFixed(2):0;
+  badge.style.opacity=(t>3.6&&t<EP.badgeEnd)?1:0;
+  motes.querySelectorAll('.mt').forEach((m,i)=>{const ph=((t*(.03+R(i+600)*.04)+R(i+601))%1);
+    m.setAttribute('cx',(R(i+602)*1920+Math.sin(t*.7+i)*30).toFixed(1));m.setAttribute('cy',(1100-ph*1150).toFixed(1));
+    m.setAttribute('opacity',(.45*Math.sin(ph*Math.PI)).toFixed(2))});
+  flash.style.opacity=(o.flash||0).toFixed(2);
+  let sh=0;
+  if(IS_REEL)stage.style.transform=`translate(${-180+sh}px,330px) scale(.75)`;
+};
+window.READY=Promise.all(["400 40px 'Noto Nastaliq Urdu'","500 40px 'Noto Nastaliq Urdu'","400 40px Amiri","700 40px Amiri","400 40px Fredoka","500 40px Fredoka","600 40px Fredoka","600 40px Fraunces","700 40px Fraunces"].map(f=>document.fonts.load(f,'Aa بھروسا ﷺ'))).then(()=>document.fonts.ready).then(()=>true);
+</script></body></html>
