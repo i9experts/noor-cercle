@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/local.css">
+<style>
+:root{--plum:#691C46;--gold:#C9A24A;--cream:#FBF3E4}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#2d0f22}
+body{font-family:'Fredoka',sans-serif;color:var(--plum)}
+.ar{font-family:'Amiri',serif}
+.serif{font-family:'Fraunces',Georgia,serif}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:#2d0f22}
+.scene{position:absolute;inset:0;display:none;transform-origin:50% 50%}
+.abs{position:absolute}
+.card{position:absolute;background:linear-gradient(180deg,#fffcf6,#fbf1e0);border-radius:36px;box-shadow:0 22px 50px rgba(61,20,46,.20),inset 0 0 0 3px rgba(201,162,74,.45)}
+.title-xl{font-family:'Fraunces',serif;font-weight:700;color:var(--plum)}
+.pill{display:inline-block;padding:14px 46px;border-radius:60px;background:linear-gradient(180deg,#7d2556,#5a1739);color:#F7F2EA;box-shadow:0 12px 28px rgba(61,20,46,.3)}
+/* subtitles (Urdu Nastaliq) */
+#sub{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);max-width:1000px;min-width:200px;padding:10px 44px 16px;border-radius:26px;
+ background:linear-gradient(180deg,rgba(255,252,246,.97),rgba(251,241,224,.97));box-shadow:0 14px 36px rgba(61,20,46,.28),inset 0 0 0 3px rgba(201,162,74,.5);
+ font-family:'Noto Nastaliq Urdu',serif;font-size:40px;line-height:2.05;color:#3d1a2c;direction:rtl;text-align:center;opacity:0;z-index:50}
+#sub .en{font-family:'Fredoka',sans-serif;font-weight:600;color:#b8862c;direction:ltr;unicode-bidi:isolate;font-size:.92em}
+#sub .saw{font-family:'Amiri',serif;display:inline-block;color:#b8862c;font-size:.9em;line-height:1}
+/* episode badge */
+#badge{position:absolute;left:30px;top:26px;display:flex;align-items:center;gap:12px;padding:7px 22px 7px 8px;border-radius:40px;background:rgba(93,24,61,.88);
+ color:#FBF3E4;font-size:24px;font-weight:500;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:40;opacity:0}
+#badge img{width:40px;height:40px;border-radius:50%}
+#motes{position:absolute;left:0;top:0;z-index:30;pointer-events:none}
+#flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,236,170,.95),rgba(243,210,126,.6));opacity:0;z-index:60;pointer-events:none}
+/* ---- reel (9:16) ---- */
+html.reel,html.reel body{width:1080px;height:1920px}
+#reelBg,#reelHead{display:none}
+html.reel #reelBg{display:block;position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#8a2f5c,#4b1a38 60%,#2d0f22)}
+html.reel #reelHead{display:flex;position:absolute;left:0;right:0;top:0;height:300px;align-items:center;justify-content:center;gap:28px;z-index:45;
+ border-bottom:4px solid rgba(201,162,74,.75);background:linear-gradient(180deg,#5a1739,#4b1a38)}
+html.reel #stage{transform:translate(-180px,330px) scale(.75);box-shadow:0 0 0 4px rgba(201,162,74,.6)}
+html.reel #badge{display:none}
+html.reel #sub{left:60px;right:60px;bottom:auto;top:1192px;transform:none;max-width:none;font-size:46px}
+html.reel #motes{display:none}
+</style></head><body>
+<div id="reelBg"><svg width="1080" height="1920" id="reelStars"></svg></div>
+<div id="reelHead"><img src="logo-square.svg" width="150" height="150" style="border-radius:50%;box-shadow:0 0 0 6px rgba(243,210,126,.45)">
+ <div><div class="title-xl" style="font-size:72px;color:#FBF3E4;line-height:1.05">My Beloved Nabi <span class="ar" style="color:#f3d27e">ﷺ</span></div>
+ <div style="font-family:'Noto Nastaliq Urdu';font-size:34px;line-height:1.9;color:#f3d27e;direction:rtl;text-align:left">میرے پیارے نبی <span class="ar">ﷺ</span></div>
+ <div id="reelEp" style="margin-top:4px;font-size:34px;color:#f6e6c4"></div></div></div>
+<div id="stage"></div>
+<svg id="motes" width="1920" height="1080"></svg>
+<div id="badge"><img src="logo-square.svg"><span>My Beloved Nabi <span class="ar" style="color:#e9c97a">ﷺ</span> · <span id="badgeEp"></span></span></div>
+<div id="sub"></div>
+<div id="flash"></div>
+<script>
+const TL = TIMELINE_JSON;
+const $=h=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>1-Math.pow(1-clamp(x),3);
+const easeIO=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=clamp(x);const c1=1.6,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const fin=(t,a,d=.6)=>ease((t-a)/d);
+const win=(t,a,b,d=.5)=>Math.min(fin(t,a,d),1-ease((t-(b-d))/d));
+const pop=(el,t,a,{d=.6,y=40,s=.85}={})=>{if(!el)return;const k=clamp((t-a)/d);const e=back(k);el.style.opacity=ease(k);el.style.transform=`translateY(${(1-e)*y}px) scale(${s+(1-s)*e})`;};
+const R=(i)=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}; // deterministic random
+const stage=document.getElementById('stage');
+
+/* ================= drawing kit ================= */
+const star4=(x,y,r,fill='#C9A24A',o=1,cls='')=>`<path class="${cls}" transform="translate(${x} ${y})" opacity="${o}" fill="${fill}" d="M0 ${-r} C ${r*.15} ${-r*.15} ${r*.15} ${-r*.15} ${r} 0 C ${r*.15} ${r*.15} ${r*.15} ${r*.15} 0 ${r} C ${-r*.15} ${r*.15} ${-r*.15} ${r*.15} ${-r} 0 C ${-r*.15} ${-r*.15} ${-r*.15} ${-r*.15} 0 ${-r}Z"/>`;
+const star8=(r,fill,o=1)=>{let p='';for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?r*.62:r;p+=(i?'L':'M')+(Math.sin(a)*rr).toFixed(1)+' '+(-Math.cos(a)*rr).toFixed(1)}return `<path d="${p}Z" fill="${fill}" opacity="${o}"/>`};
+const twinkles=(n,seed,ymax,col='#f6e2a6')=>Array.from({length:n},(_,i)=>{const x=R(seed+i)*1920,y=R(seed+i+99)*ymax+10,r=2+R(seed+i+7)*5;return `<g class="tw" data-p="${R(seed+i+3)*6}" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})">${star4(0,0,r*1.6,col,1)}</g>`}).join('');
+const cloud=(x,y,s,o=.9,cls='cl')=>`<g class="${cls}" data-x="${x}" transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><path d="M0 0 C -10 -40 40 -60 70 -40 C 90 -80 160 -80 180 -40 C 210 -60 260 -40 250 0Z" fill="#fffaf0"/><path d="M10 0 C 60 -14 190 -14 245 0Z" fill="#f0dcc0" opacity=".6"/></g>`;
+const bird=(i)=>`<path class="bd" data-i="${i}" d="M-18 0 Q -9 -10 0 0 Q 9 -10 18 0" stroke="#5a2a40" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+const palm=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 C -8 -70 8 -140 -4 -210" stroke="#7d5a38" stroke-width="18" fill="none" stroke-linecap="round"/>
+ <path d="M0 0 C -6 -70 8 -140 -4 -210" stroke="#9b7650" stroke-width="18" stroke-dasharray="4 18" fill="none" opacity=".5"/>
+ <g class="fr" data-ph="${x*.01}" transform="translate(-4 -210)">${[[-120,-10],[-95,-60],[-40,-95],[30,-98],[90,-62],[120,-8],[0,-110]].map(([a,b],k)=>`<path d="M0 0 Q ${a*.45} ${b-40} ${a} ${b+20}" stroke="${k%2?'#4f7a3a':'#6a9a4a'}" stroke-width="22" fill="none" stroke-linecap="round"/>`).join('')}
+  <circle r="12" fill="#7d5a38"/><circle cx="-12" cy="10" r="9" fill="#8a4a2a"/><circle cx="10" cy="12" r="9" fill="#8a4a2a"/></g></g>`;
+const kaabah=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})">
+ <ellipse cx="0" cy="26" rx="170" ry="24" fill="rgba(0,0,0,.18)"/>
+ <path d="M-110 20 L-110 -170 L40 -190 L40 0Z" fill="#1d1418"/><path d="M40 -190 L120 -160 L120 22 L40 0Z" fill="#2a1d22"/>
+ <path d="M-110 -170 L40 -190 L120 -160 L-30 -146Z" fill="#3a2a30"/>
+ <path d="M-110 -120 L40 -138 L40 -112 L-110 -95Z" fill="#C9A24A"/><path d="M40 -138 L120 -110 L120 -86 L40 -112Z" fill="#a9822f"/>
+ <path d="M-104 -116 L34 -133" stroke="#f3d27e" stroke-width="3" stroke-dasharray="10 8"/>
+ <rect x="-10" y="-80" width="34" height="62" rx="3" fill="#C9A24A" transform="skewY(-7)"/></g>`;
+const camel=(x,y,s=1,flip=false)=>`<g transform="translate(${x} ${y}) scale(${flip?-s:s} ${s})">
+ <path d="M-70 -40 C -70 -80 -40 -100 -15 -80 C 0 -110 30 -110 40 -80 C 55 -70 60 -50 58 -40 Z" fill="#c4935a"/>
+ <path d="M-75 -45 C -78 -20 -60 -5 -30 -8 L40 -8 C 60 -10 66 -30 58 -45Z" fill="#b5834c"/>
+ <path d="M52 -46 C 70 -60 72 -95 80 -120 C 84 -132 100 -134 108 -126 L118 -118 C 120 -112 112 -110 104 -112 C 96 -95 92 -66 72 -40Z" fill="#c4935a"/>
+ <circle cx="100" cy="-124" r="2.6" fill="#3a2418"/>
+ ${[-60,-40,20,42].map((lx,i)=>`<rect class="cleg" data-i="${i}" x="${lx}" y="-12" width="11" height="62" rx="5" fill="#a87843"/>`).join('')}
+ <path d="M-15 -82 C 0 -96 26 -96 38 -80 L34 -70 L-12 -72Z" fill="#7d2556"/><path d="M-12 -72 L34 -70 L30 -60 L-10 -62Z" fill="#C9A24A"/></g>`;
+const tent=(x,y,s=1,c='#8e3a66')=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-150 0 L0 -130 L150 0Z" fill="${c}"/><path d="M0 -130 L-34 0 L34 0Z" fill="#3d142e"/>
+ <path d="M-150 0 L0 -130 L-60 0Z" fill="rgba(255,255,255,.08)"/><path d="M-160 0 H160" stroke="#5a2a3c" stroke-width="6"/>
+ <path d="M-120 -24 H120" stroke="#C9A24A" stroke-width="5" stroke-dasharray="14 10" opacity=".8"/></g>`;
+/* ---- the two listener children (present day) ---- */
+function kidsSVG(id,{wave=true,scale=1}={}){return `<svg id="${id}" width="${700*scale}" height="${600*scale}" viewBox="0 0 700 600">
+ <defs>
+  <radialGradient id="${id}sk1" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f3c9a2"/><stop offset="1" stop-color="#dca47a"/></radialGradient>
+  <radialGradient id="${id}sk2" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#e6b386"/><stop offset="1" stop-color="#c88d60"/></radialGradient>
+  <linearGradient id="${id}hj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e3a66"/><stop offset="1" stop-color="#6a1f48"/></linearGradient>
+  <linearGradient id="${id}kt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8bd4e"/><stop offset="1" stop-color="#cf9f32"/></linearGradient>
+ </defs>
+ <ellipse cx="350" cy="580" rx="300" ry="20" fill="rgba(61,20,46,.16)"/>
+ <!-- girl -->
+ <path d="M200 250 C 110 250 92 330 86 420 C 80 500 70 560 78 580 L322 580 C 330 560 320 500 314 420 C 308 330 290 250 200 250Z" fill="url(#${id}hj)"/>
+ <path d="M140 470 C 170 488 230 488 260 470" stroke="#5a1739" stroke-width="5" fill="none" opacity=".5"/>
+ <g transform="translate(200 478)"><ellipse cx="-18" cy="0" rx="26" ry="18" fill="url(#${id}sk1)"/><ellipse cx="18" cy="0" rx="26" ry="18" fill="url(#${id}sk1)"/><path d="M-30 -4 Q -18 -12 -6 -4 M6 -4 Q 18 -12 30 -4" stroke="#b9805a" stroke-width="3" fill="none"/></g>
+ <g class="ghead">
+  <path d="M200 70 C 120 70 98 140 100 205 C 102 270 140 312 200 314 C 260 312 298 270 300 205 C 302 140 280 70 200 70Z" fill="url(#${id}hj)"/>
+  <ellipse cx="200" cy="202" rx="70" ry="80" fill="url(#${id}sk1)"/>
+  <path d="M130 170 C 140 118 260 118 270 170 C 250 140 150 140 130 170Z" fill="#7d2556"/>
+  <g class="eyes"><ellipse cx="172" cy="200" rx="12" ry="14" fill="#2d1a20"/><ellipse cx="228" cy="200" rx="12" ry="14" fill="#2d1a20"/><circle cx="176" cy="195" r="4.5" fill="#fff"/><circle cx="232" cy="195" r="4.5" fill="#fff"/></g>
+  <path d="M158 178 Q 172 170 186 176 M214 176 Q 228 170 242 178" stroke="#6a3a2a" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="152" cy="232" rx="14" ry="9" fill="#f2918f" opacity=".55"/><ellipse cx="248" cy="232" rx="14" ry="9" fill="#f2918f" opacity=".55"/>
+  <path d="M184 240 Q 200 254 216 240" stroke="#9a3a3a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <circle cx="268" cy="268" r="7" fill="#C9A24A"/>
+ </g>
+ <!-- boy -->
+ <path d="M470 330 C 395 330 380 380 376 440 C 372 500 366 560 370 580 L570 580 C 574 560 568 500 564 440 C 560 380 545 330 470 330Z" fill="url(#${id}kt)"/>
+ <path d="M470 345 V 470" stroke="#b5862a" stroke-width="4"/>${[380,410,440].map(y=>`<circle cx="470" cy="${y}" r="5" fill="#fff6dc"/>`).join('')}
+ <path d="M448 332 Q 470 350 492 332" stroke="#b5862a" stroke-width="5" fill="none"/>
+ ${wave?`<g class="wave" style="transform-origin:548px 380px"><path d="M540 372 C 568 352 584 318 592 286" stroke="url(#${id}kt)" stroke-width="40" fill="none" stroke-linecap="round"/>
+  <g transform="translate(596 262)"><ellipse rx="24" ry="26" fill="url(#${id}sk2)"/>${[-16,-6,4,14].map((fx,i)=>`<rect x="${fx-4}" y="${-48+Math.abs(i-1.5)*5}" width="9" height="30" rx="4.5" fill="url(#${id}sk2)"/>`).join('')}<rect x="-34" y="-10" width="22" height="9" rx="4.5" fill="url(#${id}sk2)" transform="rotate(-30)"/></g></g>`
+  :`<path d="M540 380 C 556 420 556 460 540 490" stroke="url(#${id}kt)" stroke-width="40" fill="none" stroke-linecap="round"/>`}
+ <g transform="translate(456 488)"><ellipse cx="-16" cy="0" rx="22" ry="16" fill="url(#${id}sk2)"/><ellipse cx="16" cy="0" rx="22" ry="16" fill="url(#${id}sk2)"/></g>
+ <g class="bhead">
+  <rect x="455" y="300" width="30" height="40" rx="10" fill="url(#${id}sk2)"/>
+  <ellipse cx="398" cy="252" rx="13" ry="18" fill="url(#${id}sk2)"/><ellipse cx="542" cy="252" rx="13" ry="18" fill="url(#${id}sk2)"/>
+  <ellipse cx="470" cy="250" rx="72" ry="74" fill="url(#${id}sk2)"/>
+  <path d="M398 232 C 398 200 420 186 470 186 C 520 186 542 200 542 232 C 530 214 410 214 398 232Z" fill="#2a1a16"/>
+  <path d="M402 206 C 404 160 436 146 470 146 C 504 146 536 160 538 206Z" fill="#fbf7ee"/>
+  <path d="M400 196 H540 V214 C 500 206 440 206 400 214Z" fill="#2a1a16"/>
+  ${[0,1,2,3,4,5].map(i=>`<path d="M${418+i*21} 176 l6 -6 l6 6 l-6 6Z" fill="#e6dcc6"/>`).join('')}
+  <g class="eyes"><ellipse cx="446" cy="252" rx="11" ry="13" fill="#2d1a20"/><ellipse cx="494" cy="252" rx="11" ry="13" fill="#2d1a20"/><circle cx="450" cy="247" r="4.2" fill="#fff"/><circle cx="498" cy="247" r="4.2" fill="#fff"/></g>
+  <path d="M432 230 Q 446 223 458 229 M482 229 Q 494 223 508 230" stroke="#2a1a16" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="428" cy="280" rx="12" ry="8" fill="#e88a7a" opacity=".45"/><ellipse cx="512" cy="280" rx="12" ry="8" fill="#e88a7a" opacity=".45"/>
+  <path d="M452 288 Q 470 304 488 288" stroke="#7a2e2e" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+ </g>
+</svg>`}
+function animKids(svg,t,{wave=0,talk=0}={}){
+  const bl=(t%3.9)<.12||((t+1.7)%5.3)<.1;
+  svg.querySelectorAll('.eyes').forEach(e=>{e.style.transformBox='fill-box';e.style.transformOrigin='center';e.style.transform=bl?'scaleY(.12)':''});
+  const g=svg.querySelector('.ghead'),b=svg.querySelector('.bhead');
+  if(g){g.style.transformOrigin='200px 320px';g.style.transform=`rotate(${Math.sin(t*1.3)*3}deg)`}
+  if(b){b.style.transformOrigin='470px 330px';b.style.transform=`rotate(${Math.sin(t*1.1+1)*-3}deg)`}
+  const w=svg.querySelector('.wave');if(w)w.style.transform=`rotate(${wave*Math.sin(t*7)*16}deg)`;
+}
+/* sky life: clouds drift, birds flap, palms sway, stars twinkle, camels walk */
+function life(el,t){
+  el.querySelectorAll('.cl').forEach((c,i)=>{const x0=+c.dataset.x;const x=((x0+t*(14+i*5))%2300)-250;c.setAttribute('transform',c.getAttribute('transform').replace(/translate\([^ ]+ /,`translate(${x.toFixed(1)} `))});
+  el.querySelectorAll('.bd').forEach(b=>{const i=+b.dataset.i;const f=Math.sin(t*9+i)*8;b.setAttribute('d',`M-18 0 Q -9 ${-2-f} 0 0 Q 9 ${-2-f} 18 0`)});
+  el.querySelectorAll('.flock').forEach(f=>{const x=((t*70+ +f.dataset.o)%2400)-300;f.setAttribute('transform',`translate(${x} ${+f.dataset.y+Math.sin(t*.8)*14})`)});
+  el.querySelectorAll('.fr').forEach(f=>{const p=+f.dataset.ph;f.setAttribute('transform',`translate(-4 -210) rotate(${Math.sin(t*1.4+p)*4})`)});
+  el.querySelectorAll('.tw').forEach(s=>{const p=+s.dataset.p;s.setAttribute('opacity',(.35+.65*Math.abs(Math.sin(t*1.6+p))).toFixed(2))});
+  el.querySelectorAll('.cleg').forEach(l=>{const i=+l.dataset.i;l.setAttribute('transform',`rotate(${Math.sin(t*5+(i%2)*Math.PI)*10} ${l.getAttribute('x')} -12)`)});
+}
+const flock=(y,o)=>`<g class="flock" data-y="${y}" data-o="${o}">${[[0,0],[40,18],[-38,22],[78,34]].map(([x,yy],k)=>`<g transform="translate(${x} ${yy}) scale(${1-k*.1})">${bird(k)}</g>`).join('')}</g>`;
