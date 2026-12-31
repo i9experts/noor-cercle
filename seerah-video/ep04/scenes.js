@@ -4,6 +4,14 @@ function scene(start,end,html,update){const el=$(`<div class="scene">${html}</di
 const ls=i=>TL.lines[i].start, le=i=>TL.lines[i].end, bd=i=>(le(i-1)+ls(i))/2;
 const nw=w=>w.toLowerCase().replace(/[^a-z']/g,'');
 const cue=(w,line=0)=>{const a=ls(line)-.05;const x=TL.words.find(o=>nw(o.w)===nw(w)&&o.t>=a);if(!x)throw new Error('cue '+w+' after line '+line);return x.t};
+/* reel (9:16) shows stage x ≈ 240–1680: pull the right-hand cards in */
+document.head.appendChild($(`<style>
+html.reel #l-kids,html.reel #e-kids{left:190px!important}
+html.reel #l-q,html.reel #l-act,html.reel #e-next{left:770px!important;width:890px!important}
+html.reel #e-bye{left:720px!important;width:960px!important}
+html.reel #e-bye .title-xl{font-size:80px!important}
+html.reel #e-logo{left:1000px!important}
+</style>`));
 const EP={n:4,title:'Arabia Before Islam',badgeEnd:bd(21)};
 
 /* ---- local helpers ---- */
